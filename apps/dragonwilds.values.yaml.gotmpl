@@ -1,0 +1,7 @@
+# Server settings come from settings.yaml.
+{{- $d := (readFile (env "VERANDA_SETTINGS" | default "../settings.yaml") | fromYaml).dragonwilds }}
+serverName: {{ $d.serverName | quote }}
+defaultWorldName: {{ $d.defaultWorldName | quote }}
+ownerId: {{ $d.ownerId | quote }}
+adminPassword: {{ $d.adminPassword | quote }}
+worldPassword: {{ $d.worldPassword | quote }}

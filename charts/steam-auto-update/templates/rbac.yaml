@@ -1,0 +1,34 @@
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: steam-auto-update
+---
+# Cluster-wide, so a server only needs the annotations. pods/exec lets the job run commands in any pod, so
+# treat it as a cluster admin.
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: steam-auto-update
+rules:
+  - apiGroups: [apps]
+    resources: [statefulsets]
+    verbs: [get, list, patch]
+  - apiGroups: [""]
+    resources: [pods]
+    verbs: [get, delete]
+  - apiGroups: [""]
+    resources: [pods/exec]
+    verbs: [create]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: steam-auto-update
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: steam-auto-update
+subjects:
+  - kind: ServiceAccount
+    name: steam-auto-update
+    namespace: {{ .Release.Namespace }}

@@ -1,0 +1,13 @@
+# One CronJob for every game server. A server opts in with annotations on its StatefulSet:
+#
+#   veranda.vjftw.github.io/steam-auto-update-app-id: "4019830"
+#   veranda.vjftw.github.io/steam-auto-update-depot-id: "3501791"
+#   veranda.vjftw.github.io/steam-auto-update-manifests: /path/to/.DepotDownloader  # has a <depot>_<manifest>.manifest per installed build
+#   veranda.vjftw.github.io/steam-auto-update-saves: /path/to/saves/*.sav           # optional: wait for a save after everyone has left
+#   veranda.vjftw.github.io/steam-auto-update-min-empty-minutes: "30"               # optional
+#   veranda.vjftw.github.io/steam-auto-update-max-idle-packets: "20"                # optional: UDP packets in sampleSeconds that still count as empty
+#
+# The image has to update the game on start, and the StatefulSet has to have one replica.
+schedule: "*/5 * * * *"
+image: docker.io/alpine/k8s:1.37.4
+sampleSeconds: 60

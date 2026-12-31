@@ -1,0 +1,19 @@
+# NodePort so nodeport-sync.nu forwards it from the host.
+apiVersion: v1
+kind: Service
+metadata:
+  name: dragonwilds
+  annotations:
+    # Run the host at full speed while two or more people are playing (see power-profile.nu)
+    veranda.vjftw.github.io/power-profile: performance
+    veranda.vjftw.github.io/power-profile-min-sessions: "2"
+spec:
+  type: NodePort
+  selector:
+    app: dragonwilds
+  ports:
+    - name: game
+      protocol: UDP
+      port: {{ .Values.gamePort }}
+      targetPort: game
+      nodePort: {{ .Values.nodePort }}

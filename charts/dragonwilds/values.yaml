@@ -1,0 +1,25 @@
+image: docker.io/indifferentbroccoli/runescape-dragonwilds-server-docker:latest
+
+# Players connect to <host>:<nodePort>/udp. kind's NodePort range is 30000-32767,
+# and nodeport-sync.nu forwards the same port number on the host.
+nodePort: 30777
+gamePort: 7777
+
+storage:
+  size: 10Gi
+
+# Restart the server when Steam has a newer build and nobody is connected (see charts/steam-auto-update).
+autoUpdate:
+  enabled: true
+  steamAppId: "4019830"
+  steamDepotId: "3501791" # Linux server depot (the image installs this unless UE4SS_ENABLED)
+
+# Appended to the image's MAX_PLAYERS env, which it passes straight to the server command line.
+maxPlayers: "6 -ini:Engine:[ConsoleVariables]:wp.Runtime.EnableServerStreaming=0 -ini:Engine:[ConsoleVariables]:wp.Runtime.EnableServerStreamingOut=0"
+
+# Supply these from a values file; the secrets end up in a Kubernetes Secret.
+serverName: ""
+defaultWorldName: ""
+ownerId: ""
+adminPassword: ""
+worldPassword: ""

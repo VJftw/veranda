@@ -1,0 +1,94 @@
+bases:
+  - ../common.yaml
+
+repositories:
+  - name: jellyfin
+    url: https://jellyfin.github.io/jellyfin-helm
+
+releases:
+  - name: jellyfin
+    namespace: jellyfin
+    createNamespace: true
+    chart: jellyfin/jellyfin
+    version: 3.7.0 # app v12.4
+    wait: true
+    values:
+      - persistence:
+          config:
+            size: 5Gi
+            readOnly: false
+            labels:
+              veranda.vjftw.github.io/kind-backup: "true" # picked up by scripts/backup.nu
+          media:
+            type: hostPath
+            hostPath: /mnt/media # the "media" folder in settings.yaml (mounts)
+            readOnly: true
+        jellyfin:
+          env:
+            - {name: TZ, value: Europe/London}
+        # AMD GPU transcoding (VAAPI). The kind node already sees the host's /dev/dri
+        # (privileged rootless podman), and renderD128 is world-accessible, so no
+        # privileged pod or supplemental groups are needed.
+        volumes:
+          - name: dri
+            hostPath: {path: /dev/dri}
+        volumeMounts:
+          - {name: dri, mountPath: /dev/dri}
+        # Pre-seed Jellyfin's transcoding settings (Dashboard > Playback > Transcoding) so VAAPI is on
+        # from the first start. Only written when missing, so later changes in the UI are kept.
+        # Settings suit an AMD Navi 10 (RX 5600/5700): decodes h264/hevc/mpeg2/vc1/vp8/vp9 (+10-bit
+        # hevc/vp9), encodes h264. No AV1 decode. Elements left out take Jellyfin's defaults.
+        extraInitContainers:
+          - name: seed-encoding-config
+            image: docker.io/jellyfin/jellyfin:12.4
+            command: [sh, -c]
+            args:
+              - |
+                f=/config/config/encoding.xml
+                [ -e "$f" ] && exit 0
+                mkdir -p /config/config
+                cat > "$f" <<'XML'
+                <?xml version="1.0" encoding="utf-8"?>
+                <EncodingOptions xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns:xsd="http://www.w3.org/2001/XMLSchema">
+                  <HardwareAccelerationType>vaapi</HardwareAccelerationType>
+                  <VaapiDevice>/dev/dri/renderD128</VaapiDevice>
+                  <EnableHardwareEncoding>true</EnableHardwareEncoding>
+                  <AllowHevcEncoding>false</AllowHevcEncoding>
+                  <EnableDecodingColorDepth10Hevc>true</EnableDecodingColorDepth10Hevc>
+                  <EnableDecodingColorDepth10Vp9>true</EnableDecodingColorDepth10Vp9>
+                  <HardwareDecodingCodecs>
+                    <string>h264</string>
+                    <string>hevc</string>
+                    <string>mpeg2video</string>
+                    <string>vc1</string>
+                    <string>vp8</string>
+                    <string>vp9</string>
+                  </HardwareDecodingCodecs>
+                </EncodingOptions>
+                XML
+            volumeMounts:
+              - {name: config, mountPath: /config}
+
+  - name: jellyfin-routes
+    namespace: jellyfin
+    inherit:
+      - template: exposed
+    needs: [jellyfin/jellyfin] # platform + tinyauth are applied earlier (see ../helmfile.yaml)
+    values:
+      - ../domain.values.yaml.gotmpl
+      - name: jellyfin
+        service: {name: jellyfin, port: 8096}
+
+  # Restarts annotated Steam game servers when there is an update and nobody is connected.
+  - name: steam-auto-update
+    namespace: steam-auto-update
+    createNamespace: true
+    chart: ../charts/steam-auto-update
+
+  # Game server (UDP): exposed via NodePort, forwarded to the host by scripts/nodeport-sync.nu.
+  - name: dragonwilds
+    namespace: dragonwilds
+    createNamespace: true
+    chart: ../charts/dragonwilds
+    values:
+      - dragonwilds.values.yaml.gotmpl

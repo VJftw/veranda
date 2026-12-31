@@ -1,0 +1,67 @@
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: dragonwilds
+  {{- if .Values.autoUpdate.enabled }}
+  annotations:
+    # The image downloads the game with DepotDownloader on every start (UPDATE_ON_START), so the
+    # steam-auto-update job only has to restart the pod.
+    veranda.vjftw.github.io/steam-auto-update-app-id: {{ .Values.autoUpdate.steamAppId | quote }}
+    veranda.vjftw.github.io/steam-auto-update-depot-id: {{ .Values.autoUpdate.steamDepotId | quote }}
+    veranda.vjftw.github.io/steam-auto-update-manifests: /home/steam/server-files/.DepotDownloader
+    # It autosaves about every 5 minutes and not on shutdown
+    veranda.vjftw.github.io/steam-auto-update-saves: /home/steam/server-files/RSDragonwilds/Saved/SaveGames/*.sav
+  {{- end }}
+spec:
+  serviceName: dragonwilds
+  replicas: 1
+  selector:
+    matchLabels:
+      app: dragonwilds
+  template:
+    metadata:
+      labels:
+        app: dragonwilds
+    spec:
+      securityContext:
+        fsGroup: 1000
+      containers:
+        - name: dragonwilds
+          image: {{ .Values.image }}
+          ports:
+            - name: game
+              containerPort: {{ .Values.gamePort }}
+              protocol: UDP
+          # Ready once the game server has bound its UDP port. While the image is downloading
+          # an update (DepotDownloader on start) or loading the world, nothing listens on it.
+          readinessProbe:
+            exec:
+              command: [grep, -qi, ":{{ printf "%04X" (int .Values.gamePort) }} ", /proc/net/udp, /proc/net/udp6]
+            periodSeconds: 10
+            failureThreshold: 3
+          env:
+            - { name: PUID, value: "1000" }
+            - { name: PGID, value: "1000" }
+            - { name: MAX_PLAYERS, value: {{ .Values.maxPlayers | quote }} }
+            - { name: SERVER_NAME, value: {{ required "serverName is required" .Values.serverName | quote }} }
+            - { name: DEFAULT_WORLD_NAME, value: {{ required "defaultWorldName is required" .Values.defaultWorldName | quote }} }
+            - { name: OWNER_ID, value: {{ required "ownerId is required" .Values.ownerId | quote }} }
+          envFrom:
+            - secretRef:
+                name: dragonwilds
+          volumeMounts:
+            - name: data
+              mountPath: /home/steam/server-files
+  volumeClaimTemplates:
+    - metadata:
+        name: data
+        labels:
+          veranda.vjftw.github.io/kind-backup: "true" # picked up by backup.nu
+        annotations:
+          # Only the world saves; the rest of the volume is the re-downloadable game install.
+          veranda.vjftw.github.io/kind-backup-paths: RSDragonwilds/Saved/SaveGames
+      spec:
+        accessModes: [ReadWriteOnce]
+        resources:
+          requests:
+            storage: {{ .Values.storage.size }}

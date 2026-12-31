@@ -1,0 +1,4 @@
+apiVersion: v2
+name: steam-auto-update
+description: Restarts Steam game servers when Steam has a newer build and nobody is connected.
+version: 0.1.0
