@@ -1,0 +1,44 @@
+{
+  "$schema": "https://docs.renovatebot.com/renovate-schema.json",
+  "extends": ["config:recommended", ":semanticCommits"],
+  "timezone": "Europe/London",
+  "minimumReleaseAge": "3 days",
+  "customManagers": [
+    {
+      "customType": "regex",
+      "description": "Images in helmfiles and scripts, which the built-in managers don't look for",
+      "managerFilePatterns": ["/^apps/helmfile\\.yaml$/", "/^scripts/.+\\.nu$/"],
+      "matchStrings": ["(?:image: |_IMAGE = \")(?<depName>[a-z0-9.-]+\\.[a-z]+/[^:\\s\"]+):(?<currentValue>[^\\s\"@]+)"],
+      "datasourceTemplate": "docker"
+    }
+  ],
+  "packageRules": [
+    {
+      "description": "Fixes merge by themselves once the check passes",
+      "matchUpdateTypes": ["patch"],
+      "automerge": true
+    },
+    {
+      "description": "So do minor updates, except at 0.x where they can be breaking",
+      "matchUpdateTypes": ["minor"],
+      "matchCurrentVersion": "!/^v?0/",
+      "automerge": true
+    },
+    {
+      "description": "These carry every visitor or issue certificates, so they wait for a person",
+      "matchPackageNames": ["/envoyproxy/", "/cert-manager/"],
+      "automerge": false
+    },
+    {
+      "description": "The forwarders' Envoy is tagged distroless-v1.2.3",
+      "matchPackageNames": ["docker.io/envoyproxy/envoy"],
+      "versioning": "regex:^distroless-v(?<major>\\d+)\\.(?<minor>\\d+)\\.(?<patch>\\d+)$"
+    },
+    {
+      "description": "No release dates to wait on, so a person decides instead",
+      "matchPackageNames": ["docker.io/envoyproxy/envoy", "public.ecr.aws/**"],
+      "minimumReleaseAge": null,
+      "automerge": false
+    }
+  ]
+}

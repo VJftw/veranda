@@ -46,6 +46,7 @@ flowchart LR
   ```
 
 - **Backups cover what git can't.** [`backup.nu`](scripts/backup.nu) saves certificates and any volume labelled for backup every day, and can restore them.
+- **Updates arrive as pull requests.** [Renovate](renovate.json) proposes new versions, and small ones merge by themselves once they are a few days old and [everything still renders](.github/workflows/check.yaml).
 
 Services and volumes opt in to these with annotations and labels, described at the top of each script.
 

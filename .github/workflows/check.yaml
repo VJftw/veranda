@@ -1,0 +1,26 @@
+# Renders everything with the example settings, so a broken update doesn't merge.
+name: check
+on:
+  pull_request:
+  push:
+    branches: [main]
+permissions:
+  contents: read
+jobs:
+  render:
+    runs-on: ubuntu-latest
+    env:
+      VERANDA_SETTINGS: ${{ github.workspace }}/settings.example.yaml
+    steps:
+      - uses: actions/checkout@v7
+      - uses: jdx/mise-action@v5
+      - name: Scripts parse
+        shell: bash
+        run: |
+          for f in setup.nu scripts/*.nu; do
+            nu -c "if not (nu-check --debug $f) { exit 1 }"
+          done
+      - name: Setup writes its files
+        run: ./setup.nu --home "$RUNNER_TEMP/home"
+      - name: Charts render
+        run: helmfile template > /dev/null
