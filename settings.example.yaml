@@ -1,0 +1,38 @@
+# Copy to settings.yaml (git-ignored) and fill in: cp settings.example.yaml settings.yaml && chmod 600 settings.yaml
+
+# Apps are published at <app>.<domain>
+domain: home.example.com
+
+# Keeps the domain's DNS record pointing at this network
+route53:
+  hostedZoneName: example.com
+  awsAccessKeyId: AKIAEXAMPLE
+  awsSecretAccessKey: change-me
+
+# Who can sign in, and how. Each provider needs a whitelist.
+# Its redirect URI is https://auth.<domain>/api/oauth/callback/<id>
+tinyauth:
+  providers:
+    - id: google
+      name: Google
+      clientId: change-me
+      clientSecret: change-me
+      whitelist: someone@example.com
+
+dragonwilds:
+  serverName: My server
+  defaultWorldName: My world
+  ownerId: change-me
+  adminPassword: change-me
+  worldPassword: change-me
+
+# Host folders to share with the cluster. Each appears at /mnt/<name> on the worker node, for pods to use
+# as a hostPath. Changes only take effect when the cluster is recreated.
+mounts:
+  - name: media # used by Jellyfin
+    hostPath: /path/to/media
+    readOnly: true
+
+# Backups are plain files and include TLS private keys, so choose somewhere private
+backup:
+  destinationPath: /path/to/backups
