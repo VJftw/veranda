@@ -9,5 +9,5 @@
 #
 # The image has to update the game on start, and the StatefulSet has to have one replica.
 schedule: "*/5 * * * *"
-image: docker.io/alpine/k8s:1.37.4
+image: docker.io/alpine/k8s:1.38.0
 sampleSeconds: 60
