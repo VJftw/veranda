@@ -1,0 +1,4 @@
+apiVersion: v2
+name: update-r53-record
+description: Points <subdomain>.<hostedZoneName> and its wildcard at this network's public IP in Route 53.
+version: 0.1.0

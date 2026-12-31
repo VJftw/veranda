@@ -1,0 +1,37 @@
+# The domain and sign-in providers come from settings.yaml. tinyauth.providers takes any of the chart's
+# provider settings (authUrl, tokenUrl, userInfoUrl, scopes, ...).
+# Each provider's redirect URI is https://auth.<domain>/api/oauth/callback/<id>
+{{- $data := readFile (env "VERANDA_SETTINGS" | default "../settings.yaml") | fromYaml }}
+{{- $providers := $data.tinyauth.providers }}
+{{- $domain := $data.domain }}
+tinyauth:
+  appUrl: https://auth.{{ $domain }}
+  auth:
+    # Cookie is shared across *.<domain>
+    subdomainsEnabled: true
+    secureCookie: true # TLS is terminated in front of the gateway
+    trustedProxies: "10.244.0.0/16" # kind's pod network, for Envoy
+  oauth:
+    # Skip tinyauth's login page when there is only one way to sign in
+    autoRedirect: {{ if eq (len $providers) 1 }}{{ (first $providers).id }}{{ else }}""{{ end }}
+    providers:
+    {{- range $providers }}
+      {{- if not (and (hasKey . "whitelist") .whitelist) }}
+        {{- fail (printf "tinyauth provider %q needs a whitelist, or anyone with an account there could sign in" .id) }}
+      {{- end }}
+      - {{- merge . (dict "clientSecretSecretRef" dict) | toYaml | nindent 8 }}
+    {{- end }}
+  analytics:
+    enabled: false
+
+persistence:
+  enabled: true
+
+httpRoute:
+  enabled: true
+  parentRefs:
+    - group: gateway.networking.k8s.io
+      kind: ListenerSet
+      name: public # from the tinyauth-routes release
+  hostnames:
+    - auth.{{ $domain }}

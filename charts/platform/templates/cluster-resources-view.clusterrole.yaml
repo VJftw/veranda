@@ -1,0 +1,14 @@
+# Read access to cluster-scoped / infrastructure resources the built-in `view` role omits. Secrets stay excluded.
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: cluster-resources-view
+  labels:
+    rbac.authorization.k8s.io/aggregate-to-view: "true"
+rules:
+  - apiGroups: [""]
+    resources: ["nodes", "persistentvolumes"]
+    verbs: ["get", "list", "watch"]
+  - apiGroups: ["apiextensions.k8s.io", "storage.k8s.io", "rbac.authorization.k8s.io", "metrics.k8s.io", "scheduling.k8s.io", "node.k8s.io", "coordination.k8s.io"]
+    resources: ["*"]
+    verbs: ["get", "list", "watch"]

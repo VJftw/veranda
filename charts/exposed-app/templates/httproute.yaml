@@ -1,0 +1,45 @@
+{{- if .Values.createRoute }}
+{{- $backend := dict "name" (required "service.name is required" .Values.service.name) "port" (required "service.port is required" .Values.service.port) }}
+{{- if .Values.localRoute }}
+# Local access: not protected
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+  name: {{ include "exposed-app.name" . }}
+  namespace: {{ .Release.Namespace }}
+spec:
+  parentRefs:
+    - name: {{ .Values.gateway.name }}
+      namespace: {{ .Values.gateway.namespace }}
+  hostnames:
+    - {{ include "exposed-app.subdomain" . }}.localhost
+  rules:
+    - matches:
+        - path:
+            type: PathPrefix
+            value: /
+      backendRefs:
+        - {{ toYaml $backend | nindent 10 | trim }}
+---
+{{- end }}
+# Public access{{ if .Values.protected }}: protected by tinyauth (see securitypolicy.yaml){{ end }}
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+  name: {{ include "exposed-app.name" . }}-public
+  namespace: {{ .Release.Namespace }}
+spec:
+  parentRefs:
+    - group: gateway.networking.k8s.io
+      kind: ListenerSet
+      name: public
+  hostnames:
+    - {{ include "exposed-app.host" . }}
+  rules:
+    - matches:
+        - path:
+            type: PathPrefix
+            value: /
+      backendRefs:
+        - {{ toYaml $backend | nindent 10 | trim }}
+{{- end }}

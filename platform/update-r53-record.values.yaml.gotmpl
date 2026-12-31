@@ -1,0 +1,7 @@
+# The domain and AWS credentials come from settings.yaml.
+{{- $s := (readFile (env "VERANDA_SETTINGS" | default "../settings.yaml") | fromYaml) }}
+{{- $r := $s.route53 }}
+hostedZoneName: {{ $r.hostedZoneName | quote }}
+subdomain: {{ $s.domain | trimSuffix (printf ".%s" $r.hostedZoneName) | quote }}
+awsAccessKeyId: {{ $r.awsAccessKeyId | quote }}
+awsSecretAccessKey: {{ $r.awsSecretAccessKey | quote }}

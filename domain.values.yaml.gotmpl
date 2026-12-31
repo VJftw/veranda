@@ -1,0 +1,2 @@
+# The public domain, shared by every local chart. Comes from settings.yaml.
+domain: {{ (readFile (env "VERANDA_SETTINGS" | default "settings.yaml") | fromYaml).domain }}

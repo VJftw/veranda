@@ -1,0 +1,7 @@
+schedule: "*/15 * * * *"
+image: public.ecr.aws/aws-cli/aws-cli:2.43.3
+# Set from settings.yaml; see platform/update-r53-record.values.yaml.gotmpl.
+hostedZoneName: ""
+subdomain: ""
+awsAccessKeyId: ""
+awsSecretAccessKey: ""

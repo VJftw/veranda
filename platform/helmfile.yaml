@@ -1,0 +1,161 @@
+bases:
+  - ../common.yaml
+
+repositories:
+  - name: envoyproxy
+    url: docker.io/envoyproxy
+    oci: true
+
+  - name: tinyauth
+    url: https://helm.tinyauth.app
+
+  - name: jetstack
+    url: https://charts.jetstack.io
+
+  - name: vm
+    url: https://victoriametrics.github.io/helm-charts/
+
+  - name: headlamp
+    url: https://kubernetes-sigs.github.io/headlamp/
+
+  - name: metrics-server
+    url: https://kubernetes-sigs.github.io/metrics-server/
+
+releases:
+  # Platform
+  - name: envoy-gateway
+    namespace: envoy-gateway-system
+    createNamespace: true
+    chart: envoyproxy/gateway-helm
+    version: v1.10.0
+    wait: true
+
+  - name: cert-manager
+    namespace: cert-manager
+    createNamespace: true
+    chart: jetstack/cert-manager
+    version: v1.21.3
+    wait: true
+    needs:
+      - envoy-gateway-system/envoy-gateway # provides the Gateway API CRDs cert-manager watches
+    values:
+      - crds:
+          enabled: true
+        config:
+          apiVersion: controller.config.cert-manager.io/v1alpha1
+          kind: ControllerConfiguration
+          gatewayAPI:
+            enabled: true # issue certs for Gateway listeners
+            enableListenerSet: true # ...and ListenerSet listeners (also needs the gate below)
+          featureGates:
+            ListenerSets: true # ...and for ListenerSet listeners (alpha in v1.21)
+
+  - name: metrics-server
+    namespace: kube-system
+    chart: metrics-server/metrics-server
+    version: 3.14.0 # app v0.9.0
+    wait: true
+    values:
+      - args:
+          - --kubelet-insecure-tls # kind's kubelets use self-signed certs
+
+  - name: tinyauth
+    namespace: tinyauth
+    createNamespace: true
+    chart: tinyauth/tinyauth
+    version: 2.2.0 # app v5.2.0
+    wait: true
+    # The chart's HTTPRoute needs the Gateway API CRDs that envoy-gateway installs,
+    # so skip helm-diff's cluster validation, which fails before they exist.
+    disableValidation: true
+    needs:
+      - envoy-gateway-system/envoy-gateway
+    values:
+      - tinyauth.values.yaml.gotmpl
+
+  - name: victoria-logs
+    namespace: victoria-logs
+    createNamespace: true
+    chart: vm/victoria-logs-single
+    version: 0.13.14 # app v1.55.0
+    wait: true
+    values:
+      - vector:
+          enabled: true # DaemonSet collecting all pod logs -> VictoriaLogs
+
+  - name: headlamp
+    namespace: headlamp
+    createNamespace: true
+    chart: headlamp/headlamp
+    version: 0.46.0 # app v0.46.0
+    wait: true
+    values:
+      - clusterRoleBinding:
+          clusterRoleName: view # read-only (default is cluster-admin); excludes Secrets. CRD read access is aggregated in via charts/platform/templates/*-view.clusterrole.yaml
+        config:
+          inCluster: true
+          # Login is handled by tinyauth (see the headlamp-routes release below);
+          # every authenticated user acts as Headlamp's read-only service account.
+          unsafeUseServiceAccountToken: true
+          extraArgs:
+            - -proxy-auth=true
+            - -proxy-auth-username-header=Remote-User
+            - -proxy-auth-email-header=Remote-Email
+
+  # Keeps the public DNS record pointing at this network.
+  - name: update-r53-record
+    namespace: update-r53-record
+    createNamespace: true
+    chart: ../charts/update-r53-record
+    values:
+      - update-r53-record.values.yaml.gotmpl
+
+  # Cluster-wide config: Gateway, ClusterIssuers, HTTP->HTTPS redirect, RBAC.
+  - name: platform
+    namespace: default # the Gateway lives here
+    chart: ../charts/platform
+    # Its CRDs (Gateway, ClusterIssuer, ...) come from earlier releases, so skip
+    # helm-diff's cluster validation, which fails before they exist.
+    disableValidation: true
+    needs:
+      - envoy-gateway-system/envoy-gateway
+      - cert-manager/cert-manager
+    values:
+      - ../domain.values.yaml.gotmpl
+
+  # Public exposure of each app (HTTPS ListenerSet + HTTPRoute + tinyauth), all
+  # from the shared ../charts/exposed-app chart. Each release lives in its app's namespace.
+  - name: tinyauth-routes
+    namespace: tinyauth
+    inherit:
+      - template: exposed
+    needs: [default/platform, tinyauth/tinyauth]
+    values:
+      - ../domain.values.yaml.gotmpl
+      - name: tinyauth
+        subdomain: auth
+        createRoute: false # the tinyauth chart ships its own HTTPRoute
+
+  - name: victoria-logs-routes
+    namespace: victoria-logs
+    inherit:
+      - template: exposed
+    needs: [default/platform, tinyauth/tinyauth, victoria-logs/victoria-logs]
+    values:
+      - ../domain.values.yaml.gotmpl
+      - name: victoria-logs
+        subdomain: logs
+        service: {name: victoria-logs-victoria-logs-single-server, port: 9428}
+
+  - name: headlamp-routes
+    namespace: headlamp
+    inherit:
+      - template: exposed
+    needs: [default/platform, tinyauth/tinyauth, headlamp/headlamp]
+    values:
+      - ../domain.values.yaml.gotmpl
+      - name: headlamp
+        service: {name: headlamp, port: 80}
+        # Headlamp trusts these headers (-proxy-auth), so there must be no unauthenticated route.
+        localRoute: false
+        identityHeaders: [remote-user, remote-email]

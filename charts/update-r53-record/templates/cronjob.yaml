@@ -1,0 +1,42 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: update-r53-record
+data:
+  update-r53-record.sh: |
+    {{- .Files.Get "files/update-r53-record.sh" | nindent 4 }}
+---
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: update-r53-record
+spec:
+  schedule: {{ .Values.schedule | quote }}
+  concurrencyPolicy: Forbid
+  successfulJobsHistoryLimit: 1
+  failedJobsHistoryLimit: 3
+  jobTemplate:
+    spec:
+      backoffLimit: 1
+      activeDeadlineSeconds: 180
+      template:
+        spec:
+          automountServiceAccountToken: false
+          restartPolicy: Never
+          containers:
+            - name: update-r53-record
+              image: {{ .Values.image }}
+              command: [bash, /scripts/update-r53-record.sh]
+              env:
+                - { name: HOSTED_ZONE_NAME, value: {{ required "hostedZoneName is required" .Values.hostedZoneName | quote }} }
+                - { name: SUBDOMAIN, value: {{ required "subdomain is required" .Values.subdomain | quote }} }
+              envFrom:
+                - secretRef:
+                    name: update-r53-record
+              volumeMounts:
+                - name: scripts
+                  mountPath: /scripts
+          volumes:
+            - name: scripts
+              configMap:
+                name: update-r53-record

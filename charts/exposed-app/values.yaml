@@ -1,0 +1,31 @@
+# Public hostnames are <subdomain>.<domain>. Set from ../../domain.values.yaml.gotmpl.
+domain: ""
+
+# Short name of the app; used for resource names. Required.
+name: ""
+# Public hostname prefix. Defaults to `name`.
+subdomain: ""
+
+# Backend Service in the release namespace. Required unless createRoute=false.
+service:
+  name: ""
+  port: 0
+
+# false: only create the HTTPS ListenerSet + certificate (the app brings its own route).
+createRoute: true
+# Protect the public route with tinyauth (Envoy Gateway ext-auth).
+protected: true
+# Also serve <subdomain>.localhost over plain HTTP, WITHOUT tinyauth.
+# Disable for apps that trust identity headers set by tinyauth.
+localRoute: true
+# Headers tinyauth returns that should be forwarded to the app (lowercase names).
+identityHeaders: []
+
+gateway:
+  name: eg
+  namespace: default
+clusterIssuer: letsencrypt-prod
+tinyauth:
+  namespace: tinyauth
+  service: tinyauth
+  port: 80

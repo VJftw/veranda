@@ -1,0 +1,6 @@
+# Shared by the platform/ and apps/ helmfiles (via `bases`).
+templates:
+  exposed:
+    # Publishes a Service via the shared Gateway.
+    chart: ./charts/exposed-app
+    disableValidation: true # CRDs (ListenerSet, SecurityPolicy) come from earlier releases

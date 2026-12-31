@@ -1,0 +1,4 @@
+apiVersion: v2
+name: exposed-app
+description: Publishes a Service through the shared Gateway (HTTPS ListenerSet + HTTPRoute), optionally protected by tinyauth.
+version: 0.1.0

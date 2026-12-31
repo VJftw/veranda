@@ -1,0 +1,5 @@
+# Applied in order: platform first, then the apps that run on it.
+# Run a single part with: helmfile -f platform/helmfile.yaml apply
+helmfiles:
+  - path: platform/helmfile.yaml
+  - path: apps/helmfile.yaml

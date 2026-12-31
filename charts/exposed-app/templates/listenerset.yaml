@@ -1,0 +1,26 @@
+apiVersion: gateway.networking.k8s.io/v1
+kind: ListenerSet
+metadata:
+  name: public
+  namespace: {{ .Release.Namespace }}
+  annotations:
+    # cert-manager issues the cert (HTTP-01) into this namespace.
+    cert-manager.io/cluster-issuer: {{ .Values.clusterIssuer }}
+spec:
+  parentRef:
+    group: gateway.networking.k8s.io
+    kind: Gateway
+    name: {{ .Values.gateway.name }}
+    namespace: {{ .Values.gateway.namespace }}
+  listeners:
+    - name: https
+      protocol: HTTPS
+      port: 443
+      hostname: {{ include "exposed-app.host" . }}
+      tls:
+        mode: Terminate
+        certificateRefs:
+          - name: {{ include "exposed-app.subdomain" . }}-tls
+      allowedRoutes:
+        namespaces:
+          from: Same

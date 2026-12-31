@@ -1,0 +1,48 @@
+{{- if and .Values.createRoute .Values.protected }}
+apiVersion: gateway.envoyproxy.io/v1alpha1
+kind: SecurityPolicy
+metadata:
+  name: {{ include "exposed-app.name" . }}-tinyauth
+  namespace: {{ .Release.Namespace }}
+spec:
+  targetRefs:
+    - group: gateway.networking.k8s.io
+      kind: HTTPRoute
+      name: {{ include "exposed-app.name" . }}-public
+  extAuth:
+    headersToExtAuth:
+      - cookie
+      - x-forwarded-for
+      - x-forwarded-host
+      - x-forwarded-proto
+      - user-agent
+    http:
+      path: "/api/auth/envoy?path=" # tinyauth reads the original path from ?path=
+      {{- with .Values.identityHeaders }}
+      # Copied onto the upstream request, overwriting any client-supplied values.
+      headersToBackend:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      backendRefs:
+        - group: ""
+          kind: Service
+          name: {{ .Values.tinyauth.service }}
+          namespace: {{ .Values.tinyauth.namespace }}
+          port: {{ .Values.tinyauth.port }}
+---
+# Lets the SecurityPolicy above reference the tinyauth Service.
+apiVersion: gateway.networking.k8s.io/v1beta1
+kind: ReferenceGrant
+metadata:
+  name: allow-{{ include "exposed-app.name" . }}-extauth
+  namespace: {{ .Values.tinyauth.namespace }}
+spec:
+  from:
+    - group: gateway.envoyproxy.io
+      kind: SecurityPolicy
+      namespace: {{ .Release.Namespace }}
+  to:
+    - group: ""
+      kind: Service
+      name: {{ .Values.tinyauth.service }}
+{{- end }}
