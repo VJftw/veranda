@@ -1,0 +1,6 @@
+# Private values: domain, credentials and passwords. See settings.example.yaml.
+/settings.yaml
+
+# Helm chart dependencies
+charts/*/charts/
+*.tgz

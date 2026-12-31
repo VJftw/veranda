@@ -1,0 +1,10 @@
+# Major versions, or minor ones for tools still at 0.x, where those can be breaking
+[tools]
+"github:nushell/nushell" = "0.118"
+helm = "4"
+helmfile = "1"
+kind = "0.33"
+kubectl = "1"
+
+[env]
+KIND_EXPERIMENTAL_PROVIDER = "podman"
