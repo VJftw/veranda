@@ -27,14 +27,14 @@ releases:
     namespace: envoy-gateway-system
     createNamespace: true
     chart: envoyproxy/gateway-helm
-    version: v1.10.0
+    version: v1.10.1
     wait: true
 
   - name: cert-manager
     namespace: cert-manager
     createNamespace: true
     chart: jetstack/cert-manager
-    version: v1.21.3
+    version: v1.22.0
     wait: true
     needs:
       - envoy-gateway-system/envoy-gateway # provides the Gateway API CRDs cert-manager watches
@@ -77,7 +77,7 @@ releases:
     namespace: victoria-logs
     createNamespace: true
     chart: vm/victoria-logs-single
-    version: 0.13.14 # app v1.55.0
+    version: 0.13.16 # app v1.57.0
     wait: true
     values:
       - vector:
@@ -87,7 +87,7 @@ releases:
     namespace: headlamp
     createNamespace: true
     chart: headlamp/headlamp
-    version: 0.46.0 # app v0.46.0
+    version: 0.47.0 # app v0.47.0
     wait: true
     values:
       - clusterRoleBinding:
