@@ -1,0 +1,9 @@
+# Only GitHub Actions: the update workflow's token can't change workflow files. Renovate does the rest.
+version: 2
+updates:
+  - package-ecosystem: "github-actions"
+    directory: "/"
+    schedule:
+      interval: "weekly"
+    commit-message:
+      prefix: "ci"

@@ -2,6 +2,7 @@
 name: check
 on:
   pull_request:
+  workflow_dispatch: # how update.yaml checks its pull requests
   push:
     branches: [main]
 permissions:

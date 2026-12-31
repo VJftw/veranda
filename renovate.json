@@ -3,6 +3,9 @@
   "extends": ["config:recommended", ":semanticCommits"],
   "timezone": "Europe/London",
   "minimumReleaseAge": "3 days",
+  "platformAutomerge": false,
+  "rebaseWhen": "conflicted",
+  "github-actions": { "enabled": false },
   "customManagers": [
     {
       "customType": "regex",
