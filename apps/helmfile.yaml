@@ -23,6 +23,12 @@ releases:
             type: hostPath
             hostPath: /mnt/media # the "media" folder in settings.yaml (mounts)
             readOnly: true
+        # For apps on the home network, at http://<this PC>:8096. They sign in to Jellyfin itself, not tinyauth.
+        service:
+          type: NodePort
+          nodePort: 30096
+          annotations:
+            veranda.vjftw.github.io/host-port: "0.0.0.0:8096"
         jellyfin:
           env:
             - {name: TZ, value: Europe/London}
