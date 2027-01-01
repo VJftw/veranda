@@ -10,6 +10,11 @@
 # protocol, annotate it to have the client's address passed on (TCP ports only):
 #
 #   veranda.vjftw.github.io/proxy-protocol: "true"
+#
+# The host listens on the NodePort's own number, on every address. A service with one port can choose
+# another, optionally on one address. 0.0.0.0 leaves out IPv6, which the router may not keep private:
+#
+#   veranda.vjftw.github.io/host-port: "8096"   # or "0.0.0.0:8096"
 
 use std/log
 
@@ -17,6 +22,7 @@ const NAME_PREFIX = "k8s-np-"
 # Same version as the gateway's Envoy (see envoy-gateway in platform/helmfile.yaml)
 const ENVOY_IMAGE = "docker.io/envoyproxy/envoy:distroless-v1.40.2"
 const PROXY_PROTOCOL_ANNOTATION = "veranda.vjftw.github.io/proxy-protocol"
+const HOST_PORT_ANNOTATION = "veranda.vjftw.github.io/host-port"
 # Fingerprint of a forwarder's settings, so that it's replaced when they change
 const CONFIG_LABEL = "veranda.vjftw.github.io/config"
 const PODMAN_NETWORK = "kind"
@@ -74,7 +80,7 @@ def get-existing-forwarders [] {
 }
 
 # Forwarders that should exist, one per NodePort service port.
-# Returns a table of {name, node_port, protocol, envoy, config}, or null on failure.
+# Returns a table of {name, node_port, host_port, protocol, envoy, config}, or null on failure.
 def get-desired-forwarders [target_node: string] {
     let res = (attempt "query Kubernetes services" { kubectl get svc -A -o json })
     if $res.exit_code != 0 { return null }
@@ -85,6 +91,15 @@ def get-desired-forwarders [target_node: string] {
     | where { |svc| ($svc.spec.type? | default "") == "NodePort" }
     | each { |svc|
         let proxy_protocol = ($svc.metadata.annotations? | default {} | get -o $PROXY_PROTOCOL_ANNOTATION) == "true"
+        let annotated = ($svc.metadata.annotations? | default {} | get -o $HOST_PORT_ANNOTATION | default "")
+        let host_port = if ($annotated | is-empty) {
+            null
+        } else if ($svc.spec.ports | length) == 1 and $annotated =~ '^(\d+(\.\d+){3}:)?\d+$' {
+            $annotated
+        } else {
+            log warning $"Ignoring ($HOST_PORT_ANNOTATION) on ($svc.metadata.namespace)/($svc.metadata.name): needs a single-port service and a value like 8096 or 0.0.0.0:8096"
+            null
+        }
         $svc.spec.ports | each { |p|
             let node_port = ($p.nodePort | into string)
             let protocol = ($p.protocol? | default "TCP" | str lowercase)
@@ -92,9 +107,10 @@ def get-desired-forwarders [target_node: string] {
             {
                 name: $"($NAME_PREFIX)($svc.metadata.namespace)-($svc.metadata.name)-($node_port)-($protocol)"
                 node_port: $node_port
+                host_port: ($host_port | default $node_port)
                 protocol: $protocol
                 envoy: $envoy
-                config: ($"($ENVOY_IMAGE) ($envoy)" | hash sha256 | str substring 0..15)
+                config: ($"($ENVOY_IMAGE) ($envoy)(if $host_port != null { $' ($host_port)' })" | hash sha256 | str substring 0..15)
             }
         }
     }
@@ -215,10 +231,10 @@ def create-forwarder [item: record, target_node: string] {
     let port = $item.node_port
     let proto = $item.protocol
 
-    log info $"Creating forwarder: ($item.name) \(0.0.0.0:($port)/($proto) -> ($target_node):($port)\)"
+    log info $"Creating forwarder: ($item.name) \(($item.host_port)/($proto) -> ($target_node):($port)\)"
 
     let res = (attempt $"create ($item.name)" {
-        (podman run -d --name $item.name --network $PODMAN_NETWORK -p $"($port):($port)/($proto)"
+        (podman run -d --name $item.name --network $PODMAN_NETWORK -p $"($item.host_port):($port)/($proto)"
             --label $"($CONFIG_LABEL)=($item.config)"
             $ENVOY_IMAGE --concurrency 1 --log-level warn --config-yaml $item.envoy)
     })
